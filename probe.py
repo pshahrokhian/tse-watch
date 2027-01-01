@@ -1,5 +1,5 @@
 """Check which Iranian market data sources this machine can reach."""
-import requests
+import subprocess
 
 URLS = {
     "tsetmc overview": "https://cdn.tsetmc.com/api/MarketData/GetMarketOverview/1",
@@ -8,11 +8,12 @@ URLS = {
     "tsetmc site": "https://www.tsetmc.com/",
     "codal": "https://search.codal.ir/api/search/v2/q?PageNumber=1",
 }
-HEADERS = {"User-Agent": "Mozilla/5.0", "Accept": "application/json, text/plain, */*"}
 
 for name, url in URLS.items():
-    try:
-        r = requests.get(url, headers=HEADERS, timeout=30)
-        print(f"{name}: HTTP {r.status_code}, {len(r.content)} bytes, {r.text[:200]!r}")
-    except Exception as error:
-        print(f"{name}: FAILED {type(error).__name__}")
+    # --max-time bounds the whole request, including slow trickled responses.
+    result = subprocess.run(
+        ["curl", "-sS", "-A", "Mozilla/5.0", "--connect-timeout", "10", "--max-time", "25",
+         "-o", "body", "-w", "HTTP %{http_code}, %{size_download} bytes, %{time_total}s", url],
+        capture_output=True, text=True,
+    )
+    print(f"RESULT {name}: {result.stdout} {result.stderr.strip()}", flush=True)
